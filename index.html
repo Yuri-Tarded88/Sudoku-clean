@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku</title>
+<script>try{if(JSON.parse(localStorage.getItem('sudoku-settings')).theme==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<style>
+:root{--bg:#0d1017;--panel:#161b26;--cell:#1a2030;--line:#2b3347;--hl:#232c42;--sel:#31415f;--txt:#e6eaf3;--given:#aab3c7;--glow:#7cc4ff;--bad:#ff6b7a;--mute:#6f7a93;--thick:#4a5675;--entry:var(--txt);--padfg:var(--txt);--same-bg:#22395a;--same-fg:#fff;--same-ts:0 0 8px #7cc4ff,0 0 18px #7cc4ff;--same-in:rgba(124,196,255,.45);--note-on-fg:#fff;--note-on-bg:rgba(124,196,255,.38);--note-on-ts:0 0 5px #7cc4ff,0 0 10px #7cc4ff;--nm:#1c2b44;--act-sh:0 0 10px rgba(124,196,255,.5);--scrim:rgba(5,7,12,.82);--modal-bg:var(--panel);--modal-bd:var(--glow);--modal-sh:0 0 30px rgba(124,196,255,.35);--pbg:var(--sel);--pfg:var(--txt);--newbg:var(--panel);--newfg:var(--txt);--newbd:var(--line);--bar:#31415f;--bar-best:#4a7fc0;--knob:#cfd6e6;--on:#2f7fd0;--toast:#222a3d;--toastfg:var(--txt);--dailybd:#3d5a85;color-scheme:dark;--s:min(calc(100vw - 6px),520px)}
+@media(min-aspect-ratio:1/1){:root{--s:min(520px,max(300px,calc(100dvh - 340px)))}}
+html[data-theme=light]{color-scheme:light;--bg:#fff;--panel:#eaeff7;--cell:#fff;--line:#cfd8e6;--hl:#e3eaf4;--sel:#bbdefb;--txt:#26364f;--given:#1c2a42;--entry:#2f55ad;--glow:#3b7ad9;--bad:#e0434f;--mute:#66758f;--thick:#3a4a66;--padfg:#2f55ad;--same-bg:#c6dcf6;--same-fg:#143f8c;--same-ts:none;--same-in:rgba(59,122,217,.28);--note-on-fg:#103c85;--note-on-bg:rgba(59,122,217,.30);--note-on-ts:none;--nm:#d9e7f8;--act-sh:0 0 0 2px rgba(59,122,217,.35);--scrim:rgba(24,34,54,.5);--modal-bg:#fff;--modal-bd:#c3d0e6;--modal-sh:0 10px 40px rgba(20,35,70,.28);--pbg:#5b7cc4;--pfg:#fff;--newbg:#5b7cc4;--newfg:#fff;--newbd:#5b7cc4;--bar:#bfd2ef;--bar-best:#7fa6df;--knob:#fff;--on:#4a76cf;--toast:#26364f;--toastfg:#fff;--dailybd:#9fb6dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;padding:10px 4px 20px}
+.top{width:var(--s);display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.5px}
+.stats{color:var(--mute);font-size:14px;display:flex;gap:12px;align-items:center}.stats span{white-space:nowrap}
+.stats b{color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
+.ng{width:var(--s);margin-bottom:8px;display:flex;gap:6px}.ng button{padding:10px 0;font-size:15px}#new{flex:1;min-width:0;background:var(--newbg);color:var(--newfg);border-color:var(--newbd)}#stbtn,#setbtn{padding:10px 14px}
+.diff{display:flex;gap:6px;width:var(--s);margin-bottom:12px}
+button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+.diff button{flex:1;padding:8px 0;font-size:14px}
+.diff button.on{background:var(--sel);border-color:var(--glow)}
+#board{width:var(--s);height:var(--s);display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));border:2px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--line);gap:1px}
+.c{position:relative;background:var(--cell);border:0;border-radius:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--s)/15);color:var(--entry);padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1;contain:layout paint style}
+.c.given{color:var(--given);font-weight:600}
+.c{box-shadow:var(--ln,0 0 #0000)}
+.c.r2,.c.r5{--ln:0 1px 0 var(--thick)}
+.c.k2,.c.k5{--ln:1px 0 0 var(--thick)}
+.c.r2.k2,.c.r2.k5,.c.r5.k2,.c.r5.k5{--ln:1px 1px 0 var(--thick)}
+.c.hl{background:var(--hl)}
+.c.sel{background:var(--sel)}
+.c.same{color:var(--same-fg);font-weight:700;text-shadow:var(--same-ts);background:var(--same-bg);box-shadow:inset 0 0 0 1px var(--glow),inset 0 0 14px var(--same-in),var(--ln,0 0 #0000)}
+.c.bad{color:var(--bad)}
+.c .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:calc(var(--s)/34);color:var(--mute);line-height:1;text-align:center;align-items:center}
+.c .n span.on{color:var(--note-on-fg);font-weight:700;text-shadow:var(--note-on-ts);background:var(--note-on-bg);border-radius:3px}
+.c.nm{background:var(--nm)}
+#bw{position:relative}#pz{position:absolute;inset:0;background:var(--bg);border:2px solid var(--thick);border-radius:6px;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:22px;z-index:3}#pz.show{display:flex}#pz button{padding:10px 26px;background:var(--pbg);color:var(--pfg);font-size:16px}
+.pad{width:var(--s);display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:14px;min-height:62px}
+.pad button{height:clamp(56px,9dvh,84px);color:var(--padfg);padding:0;font-size:clamp(22px,4dvh,30px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.pad button small{font-size:11px;color:var(--mute)}
+.pad button.act{border-color:var(--glow);box-shadow:var(--act-sh)}
+.pad button.done{visibility:hidden}
+.tools{width:var(--s);display:flex;gap:6px;margin-top:10px}
+.tools button{flex:1;height:clamp(46px,6.5dvh,60px);padding:0;font-size:14px;min-width:0}
+.tools button:disabled{opacity:.4;cursor:default}
+.tools button.on{background:var(--sel);border-color:var(--glow)}
+:is(#win,#st,#nm,#set,#over){position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;z-index:5}
+:is(#win,#st,#nm,#set,#over).show{display:flex}
+:is(#win,#st,#nm,#set,#over)>div{background:var(--modal-bg);border:1px solid var(--modal-bd);border-radius:14px;padding:28px 34px;text-align:center;box-shadow:var(--modal-sh)}
+:is(#win,#st,#nm,#set,#over) h2{margin:0 0 6px}:is(#win,#st,#nm,#set,#over) p{color:var(--mute);margin:0 0 16px}
+:is(#win,#st,#nm,#set,#over) button{padding:10px 22px;background:var(--pbg);color:var(--pfg)}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#hx{width:var(--s);margin-top:10px;font-size:14px;line-height:1.45;color:var(--given);background:var(--panel);border-left:3px solid var(--glow);padding:9px 12px;border-radius:6px;display:none}
+#hx:not(:empty){display:block}
+#stb table{border-collapse:collapse;margin:0 auto 14px}#stb td,#stb th{padding:6px 7px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}#stb td:first-child{text-align:left;color:var(--mute)}
+#st button+button{margin-left:8px;background:var(--panel);color:var(--txt)}
+#st>div{padding:20px 12px;width:min(94vw,440px);max-height:92dvh;overflow:auto}
+#nml{display:grid;gap:8px;margin-bottom:12px;min-width:240px}
+#nml button{padding:13px 16px;font-size:17px;display:flex;justify-content:space-between;background:var(--cell);color:var(--txt)}
+#nml button small{color:var(--mute);font-size:13px;align-self:center}
+#nml button.on{border-color:var(--glow);background:var(--sel)}
+#nml button.daily{border-color:var(--dailybd);flex-direction:column;align-items:flex-start;gap:3px}#nml button.daily small{align-self:flex-start}
+#nml .dsep{height:1px;background:var(--line);margin:2px 0}
+#stb p.dl{margin:0 0 12px;font-size:14px;color:var(--txt)}
+#nm>div>button{background:var(--panel);color:var(--txt)}
+#set>div{width:min(92vw,420px);max-height:92dvh;overflow:auto;text-align:left;padding:20px 18px}
+#set h2{text-align:center;margin-bottom:2px}
+#set h3{margin:16px 0 4px;font-size:15px}
+#set p{margin:0 0 8px;font-size:13px;line-height:1.4}
+#set textarea{display:block;width:100%;height:84px;background:var(--cell);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.35 Consolas,monospace;resize:none;word-break:break-all}
+#set .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#set .row button{flex:1;padding:10px 8px;min-width:96px}
+#smsg{min-height:20px;margin-top:12px;font-size:13px;color:var(--glow);text-align:center}
+#sclose{display:block;margin:8px auto 0}
+#sver{margin-top:10px;text-align:center;font-size:12px;color:var(--mute)}
+#stb .tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px;text-align:left}
+#stb .tile{background:var(--cell);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#stb .tile b{display:block;font-size:17px;font-weight:600}#stb .tile span{font-size:12px;color:var(--mute)}
+#stb h3{margin:12px 0 6px;font-size:14px;text-align:left}
+#stb .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+#stb .chips button{padding:4px 10px;font-size:13px;background:var(--cell);color:var(--txt)}#stb .chips button.on{border-color:var(--glow);background:var(--sel)}
+#stb .chart{display:block;width:100%;height:84px;margin:4px 0}
+#stb .chart rect{fill:var(--bar)}#stb .chart rect.best{fill:var(--bar-best)}#stb .chart rect.last{fill:var(--glow)}
+#stb .chart line{stroke:var(--mute);stroke-dasharray:4 3;stroke-width:1;vector-effect:non-scaling-stroke}
+#stb p.cap{margin:2px 0 4px;font-size:13px;color:var(--mute)}#stb p.cap b{color:var(--txt)}
+#stb .recent{font-size:13px;text-align:left;margin:0 0 8px}
+#stb .recent div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+#stb .recent span:last-child{color:var(--mute);text-align:right}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.opt span{font-size:15px}.opt small{display:block;color:var(--mute);font-size:12px;margin-top:2px;line-height:1.3}
+.opt input{-webkit-appearance:none;appearance:none;flex:none;width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.opt input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--knob);transition:left .15s}
+.opt input:checked{background:var(--on)}.opt input:checked::after{left:23px;background:#fff}
+.opt.dis{opacity:.45}
+#supd{margin-top:6px;text-align:center;font-size:13px;min-height:18px;color:var(--mute)}#supd a{color:var(--glow)}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.btns button+button{background:var(--panel);color:var(--txt)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--toast);color:var(--toastfg);padding:10px 16px;border-radius:20px;font-size:14px;border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;white-space:nowrap}
+#toast.show{opacity:1}
+#set .segbtn{display:flex;flex:none}
+#set .segbtn button{padding:8px 16px;border-radius:0;font-size:14px;background:var(--cell);color:var(--txt);border:1px solid var(--line)}
+#set .segbtn button:first-child{border-radius:8px 0 0 8px}#set .segbtn button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+#set .segbtn button.on{background:var(--pbg);color:var(--pfg);border-color:var(--pbg)}
+.opt.seg{cursor:default}
+</style></head><body>
+<div class="top"><h1>Sudoku</h1><div class="stats"><span>Mistakes <b id="mis">0</b></span><span>Hints <b id="hn">0</b></span><span><b id="tm">0:00</b></span></div></div>
+<div class="ng"><button id="new">New game</button><button id="stbtn">Stats</button><button id="setbtn">Settings</button></div>
+<div id="bw"><div id="board"></div><div id="pz"><span>Paused</span><button id="resume">Resume</button></div></div>
+<div class="pad" id="pad"></div>
+<div class="tools">
+<button id="undo">Undo</button><button id="notes">Notes</button><button id="erase">Erase</button><button id="hint">Hint</button><button id="pause">Pause</button>
+</div>
+<div id="hx" aria-live="polite"></div>
+<div id="nm"><div><h2>New game</h2><div id="nml"></div><button id="nmx">Cancel</button></div></div>
+<div id="st"><div><h2>Statistics</h2><div id="stb"></div><p>Counts solved games only.</p><button id="stx">Close</button><button id="str">Reset stats</button></div></div>
+<div id="set"><div>
+<h2>Settings</h2>
+<h3>Appearance</h3>
+<div class="opt seg"><span>Theme<small>Dark or light colours</small></span><div class="segbtn"><button id="thd">Dark</button><button id="thl">Light</button></div></div>
+<h3>Game options</h3>
+<label class="opt"><span>Instant error checking<small>Wrong numbers turn red and count as mistakes. Turn off for a pure challenge.</small></span><input type="checkbox" id="ocheck"></label>
+<label class="opt" id="olabel"><span>3-mistake limit<small>The game ends after 3 mistakes (needs error checking).</small></span><input type="checkbox" id="olimit"></label>
+<h3>Back up statistics</h3>
+<p>Copy or share this code and keep it somewhere safe (notes, email, cloud). Paste it below on any device to restore your statistics.</p>
+<textarea id="sexp" readonly spellcheck="false"></textarea>
+<div class="row"><button id="scopy">Copy</button><button id="sshare">Share</button><button id="ssave">Save file</button></div>
+<h3>Restore statistics</h3>
+<p>Paste a backup code here. This replaces the statistics on this device.</p>
+<textarea id="simp" spellcheck="false" placeholder="Paste backup code here"></textarea>
+<div class="row"><button id="simpb">Import</button><button id="sload">Load file</button></div>
+<input type="file" id="sfile" accept=".txt,text/plain" hidden>
+<div id="smsg" aria-live="polite"></div>
+<button id="sclose">Close</button>
+<div id="sver"></div>
+<div id="supd"></div>
+</div></div>
+<div id="over"><div><h2>Game over</h2><p>You made 3 mistakes.</p><div class="btns"><button id="retry">Retry this puzzle</button><button id="overnew">New game</button></div></div></div>
+<div id="toast"></div>
+<div id="win"><div><h2>Solved!</h2><p id="wmsg"></p><button id="again">Play again</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let rnd=Math.random;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function mulberry(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const LV={Easy:45,Normal:33,Hard:31,Expert:29,DSC:25};
+const REPO='Yuri-Tarded88/Sudoku-clean';
+let S={check:true,limit:false,theme:'dark'};
+function loadS(){try{Object.assign(S,JSON.parse(localStorage.getItem('sudoku-settings'))||{})}catch(e){}}
+function saveS(){try{localStorage.setItem('sudoku-settings',JSON.stringify(S))}catch(e){}}
+let G={lv:'Easy',over:false,puz:[],sol:[],v:[],nt:[],sel:-1,note:false,mis:0,t:0,done:false,hints:0,paused:false,hist:[],hd:0,date:''};
+const peers=i=>{const r=i/9|0,c=i%9,b=(r/3|0)*3+(c/3|0);return j=>{const r2=j/9|0,c2=j%9;return r2==r||c2==c||((r2/3|0)*3+(c2/3|0))==b}};
+function cands(g,i){let m=0x3fe;const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3;
+ for(let k=0;k<9;k++){m&=~(1<<g[r*9+k]);m&=~(1<<g[k*9+c]);m&=~(1<<g[(br+(k/3|0))*9+bc+k%3])}return m}
+const pc=m=>{let n=0;while(m){m&=m-1;n++}return n};
+function solveCount(g,lim,rand){let n=0;
+ (function rec(){let b=-1,bm=0,bc=10;
+  for(let i=0;i<81;i++)if(!g[i]){const m=cands(g,i),c=pc(m);if(c<bc){bc=c;b=i;bm=m;if(c<2)break}}
+  if(b<0){n++;return n>=lim}
+  if(!bm)return false;
+  let ds=[];for(let d=1;d<=9;d++)if(bm>>d&1)ds.push(d);
+  if(rand)shuf(ds);
+  for(const d of ds){g[b]=d;if(rec()){if(!rand)g[b]=0;return true}g[b]=0}
+  return false})();return n}
+const UN=[];
+for(let k=0;k<9;k++){const r=[];for(let m=0;m<9;m++)r.push(k*9+m);UN.push(r)}
+for(let k=0;k<9;k++){const c=[];for(let m=0;m<9;m++)c.push(m*9+k);UN.push(c)}
+for(let k=0;k<9;k++){const b=[];for(let m=0;m<9;m++)b.push(((k/3|0)*3+(m/3|0))*9+(k%3)*3+m%3);UN.push(b)}
+const BX=i=>((i/9|0)/3|0)*3+(i%9/3|0);
+const PEERS=Array.from({length:81},(_,i)=>{const s=new Set();[UN[i/9|0],UN[9+i%9],UN[18+BX(i)]].forEach(u=>u.forEach(j=>{if(j!==i)s.add(j)}));return[...s]});
+// true when a player can finish the puzzle purely by scanning (an "only spot" or "last number" in some row/column/box at every step),
+// so no single-candidate cell is ever forced
+function scanOnly(puz){
+ const g=puz.slice(),C=new Array(81).fill(0);let left=0;
+ for(let i=0;i<81;i++)if(!g[i]){C[i]=cands(g,i);left++}
+ while(left){
+  let at=-1,dd=0;
+  for(let u=0;u<27&&at<0;u++){const cells=UN[u];
+   for(let d=1;d<=9;d++){let n=0,pos=-1;for(let k=0;k<9;k++){const j=cells[k];if(!g[j]&&(C[j]>>d&1)){if(++n>1)break;pos=j}}
+    if(n===1){at=pos;dd=d;break}}}
+  if(at<0)return false;
+  g[at]=dd;C[at]=0;left--;for(const j of PEERS[at])C[j]&=~(1<<dd)}
+ return true}
+function singles(g,line=true){g=g.slice();let ch=true;
+ while(ch){ch=false;
+  for(let i=0;i<81;i++)if(!g[i]){const m=cands(g,i);if(pc(m)===1){g[i]=31-Math.clz32(m);ch=true}}
+  for(const u of line?UN:UN.slice(18))for(let d=1;d<=9;d++){const sp=u.filter(j=>!g[j]&&(cands(g,j)>>d&1));if(sp.length===1){g[sp[0]]=d;ch=true}}}
+ return g.every(x=>x)}
+function generate(clues,needLine,scan){
+ let r;for(let t=0;t<150;t++){r=gen1(clues,scan);if(!needLine||!singles(r.puz,false))break}return r}
+function gen1(clues,scan){
+ const ok=scan?scanOnly:singles;
+ const full=Array(81).fill(0);solveCount(full,1,true);
+ const sol=full.slice(),puz=full.slice(),tried=new Set();let left=81;
+ const cnt=u=>u.filter(j=>puz[j]).length;
+ while(left>clues){
+  const pool=[],hot=[];
+  for(let i=0;i<81;i++){if(!puz[i]||tried.has(i))continue;pool.push(i);
+   if(Math.max(cnt(UN[i/9|0]),cnt(UN[9+i%9]),cnt(UN[18+BX(i)]))>=6)hot.push(i)}
+  const L=hot.length?hot:pool;if(!L.length)break;
+  const best=L[rnd()*L.length|0];
+  const k=puz[best];puz[best]=0;
+  if(solveCount(puz.slice(),2,false)!==1||(clues>=29&&!ok(puz))){puz[best]=k;tried.add(best)}else left--}
+ for(let it=0;it<200;it++){
+  const over=UN.find(u=>cnt(u)>6);if(!over)break;
+  let done=false;
+  for(const c of shuf(over.filter(j=>puz[j]))){puz[c]=0;
+   const em=[];for(let i=0;i<81;i++)if(!puz[i]&&i!==c)em.push([cnt(UN[i/9|0])+cnt(UN[9+i%9])+cnt(UN[18+BX(i)])+rnd(),i]);
+   em.sort((x,y)=>x[0]-y[0]);const q=em[0][1];puz[q]=sol[q];
+   if(solveCount(puz.slice(),2,false)===1&&(clues<29||ok(puz))){done=true;break}
+   puz[q]=0;puz[c]=sol[c]}
+  if(!done)break}
+ return{puz,sol}}
+const DAILY_CLUES=31;
+const SCAN_LV={Easy:1,Normal:1,Hard:1};   // these levels never force a single-candidate cell (Expert, DSC and the Daily keep the older rules)
+function makeDaily(k){const keep=rnd;rnd=mulberry(hashStr('sudoku-daily-v1:'+k));try{return generate(DAILY_CLUES,true)}finally{rnd=keep}}
+function fast(el,fn){
+ el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();fn()});
+ el.addEventListener('click',e=>{if(e.detail===0)fn()})}
+function build(){_cl=[];_ct=[];
+ const bd=$('board');bd.innerHTML='';
+ for(let i=0;i<81;i++){const b=document.createElement('button');b.className='c r'+(i/9|0)+' k'+i%9;b.dataset.i=i;
+  b.setAttribute('aria-label','Row '+((i/9|0)+1)+' column '+(i%9+1));
+  fast(b,()=>{G.sel=i;if(G.v[i])G.hd=0;draw()});bd.appendChild(b)}
+ const ps=$('pad');ps.innerHTML='';
+ for(let d=1;d<=9;d++){const b=document.createElement('button');b.dataset.d=d;b.innerHTML=d+'<small></small>';fast(b,()=>put(d));ps.appendChild(b)}
+}
+function start(lv){
+ G.lv=lv;$('win').classList.remove('show');$('over').classList.remove('show');$('hx').textContent='';
+ document.body.style.cursor='progress';
+ setTimeout(()=>{const{puz,sol}=generate(LV[lv],lv!=='Easy'&&lv!=='DSC',!!SCAN_LV[lv]);
+  Object.assign(G,{puz,sol,v:puz.slice(),nt:Array(81).fill(0),sel:-1,mis:0,t:0,done:false,over:false,hints:0,paused:false,hist:[],hd:0,date:''});
+  document.body.style.cursor='';save();draw()},20)}
+function snap(i){G.hist.push({v:G.v.slice(),nt:G.nt.slice(),i});if(G.hist.length>120)G.hist.shift()}
+function undo(){if(G.done||G.paused||!G.hist.length)return;const h=G.hist.pop();G.v=h.v;G.nt=h.nt;G.sel=h.i;G.hd=0;$('hx').textContent='';draw();save()}
+function onWin(){let extra='';
+ if(G.lv==='Daily'){if(recDaily()){logSolve('Daily',G.date);const n=dailyStreak();extra=' Daily streak: '+n+' day'+(n==1?'':'s')+'.'}else extra=' (Already counted for this date.)'}
+ else{rec();logSolve(G.lv,dateKey())}
+ $('wmsg').textContent=(G.lv==='Daily'?'Daily puzzle':G.lv)+' in '+fmt(G.t)+' with '+G.mis+' mistake'+(G.mis==1?'':'s')+' and '+G.hints+' hint'+(G.hints==1?'':'s')+'.'+extra;
+ $('win').classList.add('show')}
+function gameOver(){G.done=true;G.over=true;$('over').classList.add('show')}
+function retry(){$('over').classList.remove('show');Object.assign(G,{v:G.puz.slice(),nt:Array(81).fill(0),sel:-1,mis:0,t:0,done:false,over:false,hints:0,paused:false,hist:[],hd:0});$('hx').textContent='';save();draw()}
+const isLocked=i=>!!(G.puz[i]||(S.check&&G.v[i]&&G.v[i]===G.sol[i]));
+function place(i,d,hint){
+ snap(i);G.hd=0;
+ if(!hint)$('hx').textContent='';
+ G.v[i]=d;G.nt[i]=0;
+ if(d!==G.sol[i]&&S.check){if(!hint)G.mis++}
+ else{const p=peers(i);for(let j=0;j<81;j++)if(p(j))G.nt[j]&=~(1<<d)}
+ if(G.v.every((x,j)=>x===G.sol[j])){G.done=true;onWin()}
+ else if(S.check&&S.limit&&G.mis>=3)gameOver();
+ else if(!S.check&&G.v.every(x=>x))$('hx').textContent='The board is full, but at least one number is wrong. Check each row, column and box.';
+ draw();save()}
+function put(d){
+ if(G.done||G.paused)return;
+ const i=G.sel;
+ if(i<0||isLocked(i)){G.hd=G.hd===d?0:d;G.sel=-1;draw();return}
+ if(G.note){if(G.v[i])return;snap(i);G.nt[i]^=1<<d;draw();save();return}
+ place(i,d,false)}
+function erase(){const i=G.sel;if(i<0||G.puz[i]||G.done||G.paused)return;
+ const rm=G.v[i]&&!(S.check&&G.v[i]===G.sol[i]);
+ if(!(rm||G.nt[i]))return;
+ snap(i);if(rm)G.v[i]=0;G.nt[i]=0;draw();save()}
+const BN=['top-left','top-middle','top-right','middle-left','center','middle-right','bottom-left','bottom-middle','bottom-right'];
+const lab=(t,k)=>t==0?'row '+(k+1):t==1?'column '+(k+1):'the '+BN[k]+' box';
+const unitName=u=>u<9?'row '+(u+1):u<18?'column '+(u-8):'the '+BN[u-18]+' box';
+// the easiest move to find, in the order a player would look for it: last number of a group, only spot (boxes first), single-candidate cell
+function findMove(g){
+ for(let k=0;k<27;k++){const e=UN[k].filter(j=>!g[j]);if(e.length===1)return e[0]}
+ for(const lo of[18,0])for(let k=lo;k<lo+(lo?9:18);k++)for(let d=1;d<=9;d++){const sp=UN[k].filter(j=>!g[j]&&(cands(g,j)>>d&1));if(sp.length===1)return sp[0]}
+ let best=-1,bc=10;
+ for(let j=0;j<81;j++)if(!g[j]){const c=pc(cands(g,j));if(c===1)return j;if(c<bc){bc=c;best=j}}
+ return best}
+function simple(g,i){const d=G.sol[i],us=[18+BX(i),i/9|0,9+i%9];
+ return us.some(u=>UN[u].filter(j=>!g[j]).length===1)||us.some(u=>UN[u].filter(j=>!g[j]&&(cands(g,j)>>d&1)).length===1)||pc(cands(g,i))===1}
+function explain(g,i){
+ const r=i/9|0,c=i%9,b=BX(i),d=G.sol[i],m=cands(g,i),pos='row '+(r+1)+', column '+(c+1);
+ const set=u=>[...new Set(UN[u].map(j=>g[j]).filter(x=>x))].sort().join(', ')||'nothing yet';
+ const us=[18+b,r,9+c];
+ for(const u of us)if(UN[u].filter(j=>!g[j]).length===1)
+  return 'Last number: '+unitName(u)+' has only one empty cell left ('+pos+'), so it must be the missing number '+d+'.';
+ for(const u of us){const sp=UN[u].filter(j=>!g[j]&&(cands(g,j)>>d&1));
+  if(sp.length===1)return 'Only spot: in '+unitName(u)+' the '+d+' has just one place left to go ('+pos+'). Every other empty cell there is blocked by a '+d+' in its row, column or box. (This trick is called a hidden single.)'}
+ if(pc(m)===1)return 'Only choice: '+pos+' must be '+d+'. Its row already contains '+set(r)+'; its column contains '+set(9+c)+'; its box contains '+set(18+b)+'. Together that rules out every digit except '+d+'. (This trick is called a naked single.)';
+ const ds=[];for(let x=1;x<=9;x++)if(m>>x&1)ds.push(x);
+ const alt=findMove(g),tip=(alt>=0&&alt!==i&&simple(g,alt))?' Tip: with no cell selected, Hint shows the easiest move on the whole board.':'';
+ return 'Row '+(r+1)+', column '+(c+1)+' is '+d+'. No simple trick finds this cell yet (it could have been '+ds.join(', ')+'), so the hint just reveals it.'+tip}
+function hint(){
+ if(G.done||G.paused)return;
+ const g=G.v.map((x,j)=>x===G.sol[j]?x:0);
+ let i=G.sel;
+ if(i<0||G.puz[i]||G.v[i]===G.sol[i])i=findMove(g);
+ if(i<0)return;
+ const wrong=G.v[i]&&G.v[i]!==G.sol[i];
+ $('hx').textContent=(wrong?'Your '+G.v[i]+' was wrong. ':'')+explain(g,i);
+ G.hints++;G.sel=i;place(i,G.sol[i],true)}
+function stats(){try{return JSON.parse(localStorage.getItem('sudoku-stats'))||{}}catch(e){return{}}}
+function rec(){const s=stats(),o=s[G.lv]||{n:0,sum:0,best:0,worst:0};o.n++;o.sum+=G.t;o.best=o.best?Math.min(o.best,G.t):G.t;o.worst=Math.max(o.worst,G.t);s[G.lv]=o;try{localStorage.setItem('sudoku-stats',JSON.stringify(s))}catch(e){}}
+const LVS=['Easy','Normal','Hard','Expert','DSC','Daily'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const lget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const histGet=()=>lget('sudoku-hist',[]),extraGet=()=>lget('sudoku-extra',{});
+function logSolve(lv,date){
+ const h=histGet();h.push([+date.replace(/-/g,''),LVS.indexOf(lv),G.t,G.mis,G.hints]);while(h.length>100)h.shift();
+ const x=extraGet();x.time=(x.time||0)+G.t;
+ if(G.mis===0&&G.hints===0){x.fl=(x.fl||0)+1;x.fs=(x.fs||0)+1;x.fb=Math.max(x.fb||0,x.fs)}else x.fs=0;
+ try{localStorage.setItem('sudoku-hist',JSON.stringify(h));localStorage.setItem('sudoku-extra',JSON.stringify(x))}catch(e){}}
+const DK='sudoku-daily',DG='sudoku-daily-game';
+const pad2=n=>String(n).padStart(2,'0');
+const dateKey=(d=new Date())=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+function prevKey(k){const[y,m,d]=k.split('-').map(Number);return dateKey(new Date(y,m-1,d-1))}
+function dailyData(){try{return JSON.parse(localStorage.getItem(DK))||{}}catch(e){return{}}}
+function dailyStreak(){const o=dailyData(),t=dateKey();return(o.last===t||o.last===prevKey(t))?(o.streak||0):0}
+function recDaily(){const o=dailyData(),k=G.date;o.hist=o.hist||{};
+ if(!k||o.hist[k])return false;
+ o.streak=(o.last===prevKey(k))?(o.streak||0)+1:1;
+ o.best=Math.max(o.best||0,o.streak);o.last=k;o.solved=(o.solved||0)+1;
+ o.hist[k]={t:G.t,m:G.mis,h:G.hints};
+ const ks=Object.keys(o.hist).sort();while(ks.length>30)delete o.hist[ks.shift()];
+ try{localStorage.setItem(DK,JSON.stringify(o))}catch(e){}return true}
+function startDaily(){
+ const k=dateKey();$('win').classList.remove('show');$('hx').textContent='';
+ if(G.lv==='Daily'&&G.date===k&&!G.done&&G.puz.length){G.paused=false;draw();return}
+ let s=null;try{s=JSON.parse(localStorage.getItem(DG))}catch(e){}
+ if(s&&s.lv==='Daily'&&s.date===k&&s.puz&&s.puz.length===81&&!s.done)Object.assign(G,s,{paused:false,sel:-1,hist:[],hd:0});
+ else{const{puz,sol}=makeDaily(k);Object.assign(G,{lv:'Daily',date:k,puz,sol,v:puz.slice(),nt:Array(81).fill(0),sel:-1,mis:0,t:0,done:false,over:false,hints:0,paused:false,hist:[],hd:0})}
+ $('over').classList.remove('show');save();draw()}
+let stWas=false,chartLv=null;
+const fmtLong=s=>{const h=s/3600|0,m=Math.round(s%3600/60);return h?h+'h '+m+'m':m+'m'};
+const tile=(v,l)=>'<div class="tile"><b>'+v+'</b><span>'+l+'</span></div>';
+function chart(ts){
+ const n=ts.length;if(n<2)return '<p class="cap">Solve one more game on this level to see the chart.</p>';
+ const mx=Math.max(...ts),mn=Math.min(...ts),avg=ts.reduce((a,b)=>a+b,0)/n,W=300,H=84,bw=W/n;let b='';
+ ts.forEach((t,i)=>{const hh=Math.max(3,t/mx*(H-12));b+='<rect x="'+(i*bw+2).toFixed(1)+'" y="'+(H-hh).toFixed(1)+'" width="'+(bw-4).toFixed(1)+'" height="'+hh.toFixed(1)+'" rx="2" class="'+(i===n-1?'last':t===mn?'best':'')+'"/>'});
+ const ay=(H-avg/mx*(H-12)).toFixed(1);
+ return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+b+'<line x1="0" x2="'+W+'" y1="'+ay+'" y2="'+ay+'"/></svg><p class="cap">Best <b>'+fmt(mn)+'</b> · Average <b>'+fmt(Math.round(avg))+'</b> · Latest <b>'+fmt(ts[n-1])+'</b></p>'}
+function renderStats(){
+ const s=stats(),h=histGet(),x=extraGet(),dd=dailyData();
+ const total=Object.values(s).reduce((a,o)=>a+o.n,0)+(dd.solved||0);
+ let o='<div class="tiles">'+tile(total,'Games solved')+tile(fmtLong(x.time||0),'Time solving')+tile(x.fl||0,'Flawless solves')+tile((x.fs||0)+' <small>(best '+(x.fb||0)+')</small>','Flawless streak')+tile(dailyStreak()+' <small>(best '+(dd.best||0)+')</small>','Daily streak')+tile(dd.solved||0,'Dailies solved')+'</div>';
+ o+='<table><tr><th></th>';for(const l in LV)o+='<th>'+l+'</th>';o+='</tr>';
+ const rows=[['Solved',q=>q.n],['Average',q=>fmt(Math.round(q.sum/q.n))],['Shortest',q=>fmt(q.best)],['Longest',q=>fmt(q.worst)]];
+ for(const[n,f]of rows){o+='<tr><td>'+n+'</td>';for(const l in LV){const q=s[l];o+='<td>'+(q&&q.n?f(q):n==='Solved'?0:'–')+'</td>'}o+='</tr>'}
+ o+='</table>';
+ const have=LVS.filter((l,i)=>h.some(e=>e[1]===i));
+ if(!have.includes(chartLv))chartLv=have.length?(h.length&&have.includes(LVS[h[h.length-1][1]])?LVS[h[h.length-1][1]]:have[0]):null;
+ o+='<h3>Solve times</h3>';
+ if(!have.length)o+='<p class="cap">Your next solved games will appear here.</p>';
+ else{o+='<div class="chips">'+have.map(l=>'<button data-l="'+l+'" class="'+(l===chartLv?'on':'')+'">'+l+'</button>').join('')+'</div>';
+  o+=chart(h.filter(e=>e[1]===LVS.indexOf(chartLv)).slice(-15).map(e=>e[2]))}
+ o+='<h3>Recent games</h3>';
+ if(!h.length)o+='<p class="cap">No games recorded yet.</p>';
+ else{o+='<div class="recent">'+h.slice(-10).reverse().map(e=>{const d=String(e[0]);return '<div><span>'+(+d.slice(6,8))+' '+MON[+d.slice(4,6)-1]+' · '+LVS[e[1]]+'</span><span>'+fmt(e[2])+' · '+e[3]+' mistake'+(e[3]==1?'':'s')+' · '+e[4]+' hint'+(e[4]==1?'':'s')+'</span></div>'}).join('')+'</div>';
+  const l=h.slice(-20);o+='<p class="cap">Last '+l.length+' games: <b>'+(l.reduce((a,e)=>a+e[3],0)/l.length).toFixed(1)+'</b> mistakes and <b>'+(l.reduce((a,e)=>a+e[4],0)/l.length).toFixed(1)+'</b> hints per game.</p>'}
+ const b=$('stb');b.innerHTML=o;b.querySelectorAll('.chips button').forEach(c=>c.onclick=()=>{chartLv=c.dataset.l;renderStats()})}
+function showStats(){if(!$('st').classList.contains('show'))stWas=G.paused;pause(true);renderStats();$('st').classList.add('show')}
+function closeStats(){if($('st').classList.contains('show')){$('st').classList.remove('show');if(!stWas)pause(false)}}
+function pause(p){if(G.done)return;G.paused=p;draw()}
+const fmt=s=>(s/60|0)+':'+String(s%60).padStart(2,'0');
+let _cl=[],_ct=[];
+const hv=()=>G.hd||(G.sel>=0?G.v[G.sel]:0);
+const setTxt=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+function draw(){
+ const cs=$('board').children,sv=hv(),p=G.sel>=0?peers(G.sel):null;
+ for(let i=0;i<81;i++){const v=G.v[i],n=G.nt[i];let cl='c r'+(i/9|0)+' k'+i%9;
+  if(G.puz[i])cl+=' given';
+  if(p&&p(i))cl+=' hl';
+  if(i===G.sel)cl+=' sel';
+  if(sv&&v===sv)cl+=' same';
+  if(S.check&&v&&v!==G.sol[i])cl+=' bad';
+  if(sv&&!v&&(n>>sv&1))cl+=' nm';
+  const el=cs[i];
+  if(_cl[i]!==cl){el.className=cl;_cl[i]=cl}
+  const ck=v?v:(n?'n'+n+'.'+((sv&&(n>>sv&1))?sv:0):'');
+  if(_ct[i]!==ck){
+   if(v)el.textContent=v;
+   else if(n){let h='<span class="n">';for(let d=1;d<=9;d++)h+='<span class="'+(sv===d&&(n>>d&1)?'on':'')+'">'+(n>>d&1?d:'')+'</span>';el.innerHTML=h+'</span>'}
+   else el.textContent='';
+   _ct[i]=ck}}
+ const cnt=Array(10).fill(0);for(let i=0;i<81;i++)if(G.v[i]&&(!S.check||G.v[i]===G.sol[i]))cnt[G.v[i]]++;
+ for(const b of $('pad').children){const d=+b.dataset.d,left=9-cnt[d];b.classList.toggle('done',cnt[d]>=9);b.classList.toggle('act',sv===d);if(b._t!==left){b.querySelector('small').textContent=left;b._t=left}}
+ setTxt($('new'),'New game · '+G.lv);
+ setTxt($('mis'),S.check?(S.limit?G.mis+'/3':String(G.mis)):'–');setTxt($('hn'),String(G.hints));setTxt($('tm'),fmt(G.t));
+ $('pz').classList.toggle('show',!!G.paused);setTxt($('pause'),G.paused?'Resume':'Pause');
+ setTxt($('notes'),G.note?'Notes ON':'Notes');$('notes').classList.toggle('on',G.note);
+ $('undo').disabled=!G.hist.length||G.done}
+const BUILD='__BUILD__',PRE='SUDOKU1:';
+const isNative=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+function nativeHas(n){const C=window.Capacitor;return!!(C&&C.nativePromise&&C.isNativePlatform&&C.isNativePlatform()&&(C.PluginHeaders||[]).some(h=>h.name===n))}
+function sharer(){return nativeHas('Share')?{share:o=>Capacitor.nativePromise('Share','share',o)}:null}
+function encodeBackup(){const o={app:'sudoku',v:3,saved:new Date().toISOString().slice(0,10),stats:stats(),daily:dailyData(),h:histGet(),x:extraGet()};return PRE+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+function decodeBackup(txt){
+ let t=String(txt||'').replace(/\s+/g,'');if(!t)return null;
+ try{if(t.startsWith(PRE))t=decodeURIComponent(escape(atob(t.slice(PRE.length))));
+  const o=JSON.parse(t);if(!o||o.app!=='sudoku'||!o.stats||typeof o.stats!=='object')return null;
+  const out={};
+  for(const l in LV){const x=o.stats[l];if(!x)continue;
+   const n=+x.n,sum=+x.sum,best=+x.best,worst=+x.worst;
+   if([n,sum,best,worst].some(v=>!isFinite(v)||v<0))return null;
+   if(n>0)out[l]={n:Math.floor(n),sum,best,worst}}
+  let dOut=null;
+  if(o.daily&&typeof o.daily==='object'&&Object.keys(o.daily).length){
+   const d=o.daily,okd=/^\d{4}-\d{2}-\d{2}$/,num=x=>isFinite(+x)&&+x>=0;
+   if(!['streak','best','solved'].every(k=>d[k]===undefined||num(d[k])))return null;
+   if(d.last&&!okd.test(d.last))return null;
+   const hist={};
+   for(const k of Object.keys(d.hist||{}).sort().slice(-30)){const e=d.hist[k];if(!okd.test(k)||!e||!num(e.t)||!num(e.m)||!num(e.h))return null;hist[k]={t:+e.t,m:+e.m,h:+e.h}}
+   dOut={streak:Math.floor(d.streak||0),best:Math.floor(d.best||0),solved:Math.floor(d.solved||0),last:d.last||'',hist}}
+  let hOut=null,xOut=null;
+  if(Array.isArray(o.h)){hOut=[];for(const e of o.h.slice(-100)){
+   if(!Array.isArray(e)||e.length!==5||!e.every(v=>isFinite(+v)&&+v>=0))return null;
+   const dt=+e[0],li=+e[1];if(dt<20000101||dt>29991231||li>5||li%1)return null;hOut.push(e.map(Number))}}
+  if(o.x&&typeof o.x==='object'){xOut={};for(const k of['time','fl','fs','fb']){if(o.x[k]===undefined)continue;if(!isFinite(+o.x[k])||+o.x[k]<0)return null;xOut[k]=+o.x[k]}}
+  return{stats:out,daily:dOut,h:hOut,x:xOut}}catch(e){return null}}
+async function copyText(t,ta){
+ try{await navigator.clipboard.writeText(t);return true}catch(e){}
+ try{ta.focus();ta.select();ta.setSelectionRange(0,t.length);return document.execCommand('copy')}catch(e){return false}}
+async function shareText(t){
+ try{const P=sharer();
+  if(P){await P.share({title:'Sudoku statistics backup',text:t,dialogTitle:'Save your backup'});return true}
+  if(navigator.share){await navigator.share({title:'Sudoku statistics backup',text:t});return true}}catch(e){}
+ return false}
+function saveFile(t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));
+ a.download='sudoku-backup-'+new Date().toISOString().slice(0,10)+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const msg=t=>{$('smsg').textContent=t};
+let setWas=false;
+function openSet(){if(!$('set').classList.contains('show'))setWas=G.paused;pause(true);
+ $('sexp').value=encodeBackup();$('simp').value='';msg('');
+ const nat=isNative();
+ $('sshare').style.display=(sharer()||navigator.share)?'':'none';
+ $('ssave').style.display=nat?'none':'';$('sload').style.display=nat?'none':'';
+ $('sver').textContent='Version: '+(BUILD.startsWith('__')?'development copy':'build '+BUILD);
+ syncOpts();checkUpdate();
+ $('set').classList.add('show')}
+function barColors(l){if(!nativeHas('StatusBar'))return;const C=window.Capacitor;
+ C.nativePromise('StatusBar','setBackgroundColor',{color:l?'#ffffff':'#0d1017'}).catch(()=>{});
+ C.nativePromise('StatusBar','setStyle',{style:l?'LIGHT':'DARK'}).catch(()=>{})}
+function applyTheme(){const l=S.theme==='light';document.documentElement.dataset.theme=l?'light':'dark';
+ $('thd').classList.toggle('on',!l);$('thl').classList.toggle('on',l);barColors(l)}
+$('thd').onclick=()=>{S.theme='dark';saveS();applyTheme()};
+$('thl').onclick=()=>{S.theme='light';saveS();applyTheme()};
+function syncOpts(){$('ocheck').checked=S.check;$('olimit').checked=S.limit&&S.check;$('olimit').disabled=!S.check;$('olabel').classList.toggle('dis',!S.check)}
+$('ocheck').onchange=e=>{S.check=e.target.checked;saveS();syncOpts();draw()};
+$('olimit').onchange=e=>{S.limit=e.target.checked;saveS();syncOpts();draw()};
+async function checkUpdate(){const el=$('supd');el.textContent='';if(BUILD.startsWith('__')||!navigator.onLine)return;
+ try{const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;
+  const m=/build-(\d+)/.exec((await r.json()).tag_name||'');if(!m)return;
+  el.innerHTML=+m[1]>+BUILD?'<a href="https://github.com/'+REPO+'/releases/latest" target="_blank" rel="noopener">Update available: build '+(+m[1])+' - tap to download</a>':'You have the latest version.'}catch(e){}}
+function closeSet(){if($('set').classList.contains('show')){$('set').classList.remove('show');if(!setWas)pause(false)}}
+$('setbtn').onclick=openSet;$('sclose').onclick=closeSet;
+$('scopy').onclick=async()=>{const ok=await copyText($('sexp').value,$('sexp'));msg(ok?'Copied. Paste it somewhere safe.':'Could not copy automatically - press and hold the code to copy it by hand.')};
+$('sshare').onclick=async()=>{if(!await shareText($('sexp').value))msg('Sharing was cancelled or is not available - use Copy instead.')};
+$('ssave').onclick=()=>{saveFile($('sexp').value);msg('Backup file saved to your downloads folder.')};
+$('sload').onclick=()=>$('sfile').click();
+$('sfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('simp').value=String(r.result||'').trim();msg('File loaded - press Import.')};r.readAsText(f);e.target.value=''};
+$('simpb').onclick=()=>{const r=decodeBackup($('simp').value);
+ if(!r){msg('That is not a valid backup code.');return}
+ const n=Object.values(r.stats).reduce((a,x)=>a+x.n,0)+(r.daily?r.daily.solved:0);
+ const have=Object.keys(stats()).length||(dailyData().solved||0);
+ if(have&&!confirm('Replace the statistics on this device with the backup ('+n+' solved game'+(n==1?'':'s')+')?'))return;
+ try{localStorage.setItem('sudoku-stats',JSON.stringify(r.stats));if(r.daily)localStorage.setItem(DK,JSON.stringify(r.daily));if(r.h)localStorage.setItem('sudoku-hist',JSON.stringify(r.h));if(r.x)localStorage.setItem('sudoku-extra',JSON.stringify(r.x))}catch(e){msg('Could not save on this device.');return}
+ $('sexp').value=encodeBackup();$('simp').value='';msg('Imported '+n+' solved game'+(n==1?'':'s')+'.')};
+function save(){try{const j=JSON.stringify(G,(k,v)=>k==='hist'||k==='hd'?undefined:v);localStorage.setItem('sudoku-save',j);if(G.lv==='Daily')localStorage.setItem(DG,j)}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('sudoku-save'));if(s&&s.puz&&s.puz.length==81){if(s.done){if(LV[s.lv])G.lv=s.lv;return false}Object.assign(G,s);return true}}catch(e){}return false}
+$('notes').onclick=()=>{G.note=!G.note;draw()};
+$('stbtn').onclick=showStats;$('stx').onclick=closeStats;$('str').onclick=()=>{if(confirm('Delete ALL statistics, including your daily streak and game history?')){try{['sudoku-stats','sudoku-hist','sudoku-extra',DK,DG].forEach(k=>localStorage.removeItem(k))}catch(e){}renderStats()}};$('pause').onclick=()=>pause(!G.paused);$('resume').onclick=()=>pause(false);$('erase').onclick=erase;$('hint').onclick=hint;
+let wasP=false;
+function openNew(){wasP=G.paused;pause(true);const l=$('nml');l.innerHTML='';
+ {const k=dateKey(),o=dailyData(),done=!!(o.hist&&o.hist[k]),n=dailyStreak();
+  const d=document.createElement('button');d.className='daily'+(G.lv==='Daily'?' on':'');
+  d.innerHTML='<span>Daily puzzle</span><small>Hard · '+(done?'solved · ':'')+'streak '+n+'</small>';
+  d.onclick=()=>{$('nm').classList.remove('show');startDaily()};l.appendChild(d);
+  const sp=document.createElement('div');sp.className='dsep';l.appendChild(sp)}
+ for(const k in LV){const b=document.createElement('button');b.innerHTML='<span>'+k+'</span><small>'+LV[k]+' numbers</small>';b.className=k===G.lv?'on':'';b.onclick=()=>{$('nm').classList.remove('show');start(k)};l.appendChild(b)}
+ $('nm').classList.add('show')}
+function closeNew(){if($('nm').classList.contains('show')){$('nm').classList.remove('show');if(!wasP)pause(false)}}
+$('new').onclick=openNew;$('nmx').onclick=closeNew;$('again').onclick=()=>{$('win').classList.remove('show');if(G.lv==='Daily')openNew();else start(G.lv)};
+$('undo').onclick=undo;
+$('retry').onclick=retry;$('overnew').onclick=()=>{$('over').classList.remove('show');openNew()};
+let lastBack=0,BACKAPP=null,toastT=0;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),1900)}
+function backAction(){
+ const open=id=>$(id).classList.contains('show');
+ if(open('nm')){closeNew();return}
+ if(open('st')){closeStats();return}
+ if(open('set')){closeSet();return}
+ if(open('over')){$('over').classList.remove('show');return}
+ if(open('win')){$('win').classList.remove('show');return}
+ if(G.paused){pause(false);return}
+ if(G.hd||G.sel>=0){G.hd=0;G.sel=-1;draw();return}
+ const now=Date.now();
+ if(now-lastBack<2000){save();try{BACKAPP.exitApp()}catch(e){}}
+ else{lastBack=now;toast('Press back again to exit')}}
+let backTries=0;
+function initBack(){try{const C=window.Capacitor;
+ if(C&&C.addListener&&C.nativePromise&&C.isNativePlatform&&C.isNativePlatform()){
+  BACKAPP={exitApp:()=>C.nativePromise('App','exitApp')};
+  C.addListener('App','backButton',(d,err)=>{if(!err)backAction()});return}
+ if(window.androidBridge&&backTries++<20)setTimeout(initBack,250)}catch(e){}}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){closeStats();closeNew();closeSet()}
+ if(/^(TEXTAREA|INPUT)$/.test((e.target&&e.target.tagName)||''))return;
+ if(e.key.toLowerCase()==='p'){pause(!G.paused);return}
+ if(G.paused)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'||e.key.toLowerCase()==='u'){undo();return}
+ if(e.key>='1'&&e.key<='9')put(+e.key);
+ else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')erase();
+ else if(e.key.toLowerCase()==='n'){G.note=!G.note;draw()}
+ else if(e.key.startsWith('Arrow')){e.preventDefault();let i=G.sel<0?40:G.sel;
+  if(e.key=='ArrowUp'&&i>8)i-=9;if(e.key=='ArrowDown'&&i<72)i+=9;
+  if(e.key=='ArrowLeft'&&i%9)i--;if(e.key=='ArrowRight'&&i%9<8)i++;G.sel=i;draw()}});
+setInterval(()=>{if(!G.done&&!G.paused&&G.puz.length){G.t++;$('tm').textContent=fmt(G.t);if(G.t%5==0)save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause(true);save()}});
+window.addEventListener('pagehide',save);
+function migrate(){try{if(localStorage.getItem('sudoku-v2'))return;
+ const st=stats();if(st.Hard){st.Expert=st.Hard;delete st.Hard;localStorage.setItem('sudoku-stats',JSON.stringify(st))}
+ const sv=JSON.parse(localStorage.getItem('sudoku-save'));if(sv&&sv.lv==='Hard'){sv.lv='Expert';localStorage.setItem('sudoku-save',JSON.stringify(sv))}
+ localStorage.setItem('sudoku-v2','1')}catch(e){}}
+migrate();loadS();applyTheme();build();if(load()){G.paused=false;G.hints=G.hints||0}if(G.puz.length)draw();else start(G.lv);initBack();
+</script></body></html>
