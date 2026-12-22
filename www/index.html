@@ -166,14 +166,29 @@ for(let k=0;k<9;k++){const r=[];for(let m=0;m<9;m++)r.push(k*9+m);UN.push(r)}
 for(let k=0;k<9;k++){const c=[];for(let m=0;m<9;m++)c.push(m*9+k);UN.push(c)}
 for(let k=0;k<9;k++){const b=[];for(let m=0;m<9;m++)b.push(((k/3|0)*3+(m/3|0))*9+(k%3)*3+m%3);UN.push(b)}
 const BX=i=>((i/9|0)/3|0)*3+(i%9/3|0);
+const PEERS=Array.from({length:81},(_,i)=>{const s=new Set();[UN[i/9|0],UN[9+i%9],UN[18+BX(i)]].forEach(u=>u.forEach(j=>{if(j!==i)s.add(j)}));return[...s]});
+// true when a player can finish the puzzle purely by scanning (an "only spot" or "last number" in some row/column/box at every step),
+// so no single-candidate cell is ever forced
+function scanOnly(puz){
+ const g=puz.slice(),C=new Array(81).fill(0);let left=0;
+ for(let i=0;i<81;i++)if(!g[i]){C[i]=cands(g,i);left++}
+ while(left){
+  let at=-1,dd=0;
+  for(let u=0;u<27&&at<0;u++){const cells=UN[u];
+   for(let d=1;d<=9;d++){let n=0,pos=-1;for(let k=0;k<9;k++){const j=cells[k];if(!g[j]&&(C[j]>>d&1)){if(++n>1)break;pos=j}}
+    if(n===1){at=pos;dd=d;break}}}
+  if(at<0)return false;
+  g[at]=dd;C[at]=0;left--;for(const j of PEERS[at])C[j]&=~(1<<dd)}
+ return true}
 function singles(g,line=true){g=g.slice();let ch=true;
  while(ch){ch=false;
   for(let i=0;i<81;i++)if(!g[i]){const m=cands(g,i);if(pc(m)===1){g[i]=31-Math.clz32(m);ch=true}}
   for(const u of line?UN:UN.slice(18))for(let d=1;d<=9;d++){const sp=u.filter(j=>!g[j]&&(cands(g,j)>>d&1));if(sp.length===1){g[sp[0]]=d;ch=true}}}
  return g.every(x=>x)}
-function generate(clues,needLine){
- let r;for(let t=0;t<150;t++){r=gen1(clues);if(!needLine||!singles(r.puz,false))break}return r}
-function gen1(clues){
+function generate(clues,needLine,scan){
+ let r;for(let t=0;t<150;t++){r=gen1(clues,scan);if(!needLine||!singles(r.puz,false))break}return r}
+function gen1(clues,scan){
+ const ok=scan?scanOnly:singles;
  const full=Array(81).fill(0);solveCount(full,1,true);
  const sol=full.slice(),puz=full.slice(),tried=new Set();let left=81;
  const cnt=u=>u.filter(j=>puz[j]).length;
@@ -184,18 +199,19 @@ function gen1(clues){
   const L=hot.length?hot:pool;if(!L.length)break;
   const best=L[rnd()*L.length|0];
   const k=puz[best];puz[best]=0;
-  if(solveCount(puz.slice(),2,false)!==1||(clues>=29&&!singles(puz))){puz[best]=k;tried.add(best)}else left--}
+  if(solveCount(puz.slice(),2,false)!==1||(clues>=29&&!ok(puz))){puz[best]=k;tried.add(best)}else left--}
  for(let it=0;it<200;it++){
   const over=UN.find(u=>cnt(u)>6);if(!over)break;
   let done=false;
   for(const c of shuf(over.filter(j=>puz[j]))){puz[c]=0;
    const em=[];for(let i=0;i<81;i++)if(!puz[i]&&i!==c)em.push([cnt(UN[i/9|0])+cnt(UN[9+i%9])+cnt(UN[18+BX(i)])+rnd(),i]);
    em.sort((x,y)=>x[0]-y[0]);const q=em[0][1];puz[q]=sol[q];
-   if(solveCount(puz.slice(),2,false)===1&&(clues<29||singles(puz))){done=true;break}
+   if(solveCount(puz.slice(),2,false)===1&&(clues<29||ok(puz))){done=true;break}
    puz[q]=0;puz[c]=sol[c]}
   if(!done)break}
  return{puz,sol}}
 const DAILY_CLUES=31;
+const SCAN_LV={Easy:1,Normal:1,Hard:1};   // these levels never force a single-candidate cell (Expert, DSC and the Daily keep the older rules)
 function makeDaily(k){const keep=rnd;rnd=mulberry(hashStr('sudoku-daily-v1:'+k));try{return generate(DAILY_CLUES,true)}finally{rnd=keep}}
 function fast(el,fn){
  el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();fn()});
@@ -211,7 +227,7 @@ function build(){_cl=[];_ct=[];
 function start(lv){
  G.lv=lv;$('win').classList.remove('show');$('over').classList.remove('show');$('hx').textContent='';
  document.body.style.cursor='progress';
- setTimeout(()=>{const{puz,sol}=generate(LV[lv],lv!=='Easy'&&lv!=='DSC');
+ setTimeout(()=>{const{puz,sol}=generate(LV[lv],lv!=='Easy'&&lv!=='DSC',!!SCAN_LV[lv]);
   Object.assign(G,{puz,sol,v:puz.slice(),nt:Array(81).fill(0),sel:-1,mis:0,t:0,done:false,over:false,hints:0,paused:false,hist:[],hd:0,date:''});
   document.body.style.cursor='';save();draw()},20)}
 function snap(i){G.hist.push({v:G.v.slice(),nt:G.nt.slice(),i});if(G.hist.length>120)G.hist.shift()}
@@ -246,27 +262,33 @@ function erase(){const i=G.sel;if(i<0||G.puz[i]||G.done||G.paused)return;
  snap(i);if(rm)G.v[i]=0;G.nt[i]=0;draw();save()}
 const BN=['top-left','top-middle','top-right','middle-left','center','middle-right','bottom-left','bottom-middle','bottom-right'];
 const lab=(t,k)=>t==0?'row '+(k+1):t==1?'column '+(k+1):'the '+BN[k]+' box';
-function smart(g){
- const empty=[];for(let j=0;j<81;j++)if(!g[j])empty.push(j);
- if(!empty.length)return -1;
- let best=empty[0],bc=10;
- for(const j of empty){const c=pc(cands(g,j));if(c===1)return j;if(c<bc){bc=c;best=j}}
- for(const u of UN)for(let d=1;d<=9;d++){const sp=u.filter(j=>!g[j]&&(cands(g,j)>>d&1));if(sp.length===1)return sp[0]}
+const unitName=u=>u<9?'row '+(u+1):u<18?'column '+(u-8):'the '+BN[u-18]+' box';
+// the easiest move to find, in the order a player would look for it: last number of a group, only spot (boxes first), single-candidate cell
+function findMove(g){
+ for(let k=0;k<27;k++){const e=UN[k].filter(j=>!g[j]);if(e.length===1)return e[0]}
+ for(const lo of[18,0])for(let k=lo;k<lo+(lo?9:18);k++)for(let d=1;d<=9;d++){const sp=UN[k].filter(j=>!g[j]&&(cands(g,j)>>d&1));if(sp.length===1)return sp[0]}
+ let best=-1,bc=10;
+ for(let j=0;j<81;j++)if(!g[j]){const c=pc(cands(g,j));if(c===1)return j;if(c<bc){bc=c;best=j}}
  return best}
+function simple(g,i){const d=G.sol[i],us=[18+BX(i),i/9|0,9+i%9];
+ return us.some(u=>UN[u].filter(j=>!g[j]).length===1)||us.some(u=>UN[u].filter(j=>!g[j]&&(cands(g,j)>>d&1)).length===1)||pc(cands(g,i))===1}
 function explain(g,i){
  const r=i/9|0,c=i%9,b=BX(i),d=G.sol[i],m=cands(g,i),pos='row '+(r+1)+', column '+(c+1);
  const set=u=>[...new Set(UN[u].map(j=>g[j]).filter(x=>x))].sort().join(', ')||'nothing yet';
- if(pc(m)===1)return 'Row '+(r+1)+', column '+(c+1)+' must be '+d+'. Its row already contains '+set(r)+'; its column contains '+set(9+c)+'; its box contains '+set(18+b)+'. Together that rules out every digit except '+d+'.';
- const ks=[r,c,b];
- for(let t=0;t<3;t++){const sp=UN[t*9+ks[t]].filter(j=>!g[j]&&(cands(g,j)>>d&1));
-  if(sp.length===1)return 'In '+lab(t,ks[t])+', the digit '+d+' has only one place left to go: '+pos+'. Every other empty cell there is blocked by a '+d+' in its row, column or box.'}
+ const us=[18+b,r,9+c];
+ for(const u of us)if(UN[u].filter(j=>!g[j]).length===1)
+  return 'Last number: '+unitName(u)+' has only one empty cell left ('+pos+'), so it must be the missing number '+d+'.';
+ for(const u of us){const sp=UN[u].filter(j=>!g[j]&&(cands(g,j)>>d&1));
+  if(sp.length===1)return 'Only spot: in '+unitName(u)+' the '+d+' has just one place left to go ('+pos+'). Every other empty cell there is blocked by a '+d+' in its row, column or box. (This trick is called a hidden single.)'}
+ if(pc(m)===1)return 'Only choice: '+pos+' must be '+d+'. Its row already contains '+set(r)+'; its column contains '+set(9+c)+'; its box contains '+set(18+b)+'. Together that rules out every digit except '+d+'. (This trick is called a naked single.)';
  const ds=[];for(let x=1;x<=9;x++)if(m>>x&1)ds.push(x);
- return 'Row '+(r+1)+', column '+(c+1)+' is '+d+'. No simple trick finds this one (it could have been '+ds.join(', ')+'), so the hint just reveals it.'}
+ const alt=findMove(g),tip=(alt>=0&&alt!==i&&simple(g,alt))?' Tip: with no cell selected, Hint shows the easiest move on the whole board.':'';
+ return 'Row '+(r+1)+', column '+(c+1)+' is '+d+'. No simple trick finds this cell yet (it could have been '+ds.join(', ')+'), so the hint just reveals it.'+tip}
 function hint(){
  if(G.done||G.paused)return;
  const g=G.v.map((x,j)=>x===G.sol[j]?x:0);
  let i=G.sel;
- if(i<0||G.puz[i]||G.v[i]===G.sol[i])i=smart(g);
+ if(i<0||G.puz[i]||G.v[i]===G.sol[i])i=findMove(g);
  if(i<0)return;
  const wrong=G.v[i]&&G.v[i]!==G.sol[i];
  $('hx').textContent=(wrong?'Your '+G.v[i]+' was wrong. ':'')+explain(g,i);
